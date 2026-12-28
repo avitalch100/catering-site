@@ -1,5 +1,6 @@
 import { useEffect, useState, Fragment } from "react";
 import AdminLayout from "../../components/AdminLayout";
+import { adminFetch } from "../../lib/adminFetch";
 import { Loader2, Phone, MapPin, MessageCircle } from "lucide-react";
 import { buildWhatsAppLink, orderWhatsAppMessage } from "../../lib/whatsapp";
 
@@ -25,7 +26,7 @@ export default function AdminOrders() {
     const params = new URLSearchParams();
     if (from) params.set("from", from);
     if (to) params.set("to", to);
-    fetch(`/api/admin/orders?${params.toString()}`)
+    adminFetch(`/api/admin/orders?${params.toString()}`)
       .then((r) => r.json())
       .then(setOrders)
       .finally(() => setLoading(false));
@@ -35,7 +36,7 @@ export default function AdminOrders() {
 
   const updateStatus = async (id, status) => {
     setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
-    await fetch("/api/admin/orders", {
+    await adminFetch("/api/admin/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
