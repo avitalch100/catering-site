@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AdminLayout from "../../components/AdminLayout";
+import { adminFetch } from "../../lib/adminFetch";
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 
 const money = (n) => `₪${Number(n || 0).toLocaleString("he-IL")}`;
@@ -19,8 +20,8 @@ export default function AdminProducts() {
   const load = () => {
     setLoading(true);
     Promise.all([
-      fetch("/api/admin/products").then((r) => r.json()),
-      fetch("/api/admin/categories").then((r) => r.json()),
+      adminFetch("/api/admin/products").then((r) => r.json()),
+      adminFetch("/api/admin/categories").then((r) => r.json()),
     ])
       .then(([prod, cats]) => { setItems(prod); setCategories(cats); })
       .catch(() => setError("שגיאה בטעינת מוצרים"))
@@ -37,7 +38,7 @@ export default function AdminProducts() {
     setError("");
     try {
       const isEdit = !!form.id;
-      const res = await fetch("/api/admin/products", {
+      const res = await adminFetch("/api/admin/products", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -55,12 +56,12 @@ export default function AdminProducts() {
 
   const remove = async (id) => {
     if (!confirm("למחוק את המוצר הזה?")) return;
-    await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
+    await adminFetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
     load();
   };
 
   const toggleStock = async (p) => {
-    await fetch("/api/admin/products", {
+    await adminFetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...p, inStock: !p.inStock }),

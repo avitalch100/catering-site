@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AdminLayout from "../../components/AdminLayout";
+import { adminFetch } from "../../lib/adminFetch";
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 
 const emptyForm = { name: "", order: 0, active: true };
@@ -13,7 +14,7 @@ export default function AdminCategories() {
 
   const load = () => {
     setLoading(true);
-    fetch("/api/admin/categories")
+    adminFetch("/api/admin/categories")
       .then((r) => r.json())
       .then(setItems)
       .catch(() => setError("שגיאה בטעינת קטגוריות"))
@@ -28,7 +29,7 @@ export default function AdminCategories() {
     setError("");
     try {
       const isEdit = !!form.id;
-      const res = await fetch("/api/admin/categories", {
+      const res = await adminFetch("/api/admin/categories", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -46,7 +47,7 @@ export default function AdminCategories() {
 
   const remove = async (id) => {
     if (!confirm("למחוק את הקטגוריה הזו?")) return;
-    await fetch(`/api/admin/categories?id=${id}`, { method: "DELETE" });
+    await adminFetch(`/api/admin/categories?id=${id}`, { method: "DELETE" });
     load();
   };
 

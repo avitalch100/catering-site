@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AdminLayout from "../../components/AdminLayout";
+import { adminFetch } from "../../lib/adminFetch";
 import { Loader2, TrendingUp, Package, Tags, ClipboardList, AlertTriangle } from "lucide-react";
 
 const money = (n) => `₪${Number(n || 0).toLocaleString("he-IL")}`;
@@ -16,7 +17,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/admin/stats")
+    adminFetch("/api/admin/stats")
       .then((r) => r.json())
       .then(setStats)
       .finally(() => setLoading(false));

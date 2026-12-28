@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "../../components/AdminLayout";
+import { adminFetch } from "../../lib/adminFetch";
 import { ChevronRight, ChevronLeft, Loader2, Phone, MapPin, MessageCircle } from "lucide-react";
 import { buildWhatsAppLink, orderWhatsAppMessage } from "../../lib/whatsapp";
 
@@ -40,7 +41,7 @@ export default function AdminCalendar() {
 
   useEffect(() => {
     setLoading(true);
-    fetch("/api/admin/orders")
+    adminFetch("/api/admin/orders")
       .then((r) => r.json())
       .then(setOrders)
       .finally(() => setLoading(false));
