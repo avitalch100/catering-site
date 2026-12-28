@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search, X, Plus, Minus, ShoppingBag, MapPin, Phone, Calendar,
   MessageSquare, ChefHat, Soup, Cake, Salad, Check, User, ArrowRight,
@@ -51,6 +51,32 @@ export default function Home() {
       return inCat && inQuery;
     });
   }, [products, query, activeCat]);
+
+  // בטלפון סרגל החיפוש נשאר צמוד למעלה: אחרי סינון חוזרים לתחילת הרשימה
+  const toolbarRef = useRef(null);
+  const listRef = useRef(null);
+  useEffect(() => {
+    const bar = toolbarRef.current;
+    const list = listRef.current;
+    if (!bar || !list || getComputedStyle(bar).position !== "sticky") return;
+    const offset = list.getBoundingClientRect().top - bar.offsetHeight;
+    if (offset < 0) window.scrollBy(0, offset);
+  }, [query, activeCat]);
+
+  // כשחלונית או תמונה פתוחות, הרשימה שמאחור לא נגללת
+  const overlayOpen = panel !== "closed" || !!lightbox;
+  useEffect(() => {
+    if (!overlayOpen) return;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, [overlayOpen]);
+
+  // כשיש שגיאות בטופס, גוללים אל השדה הראשון שצריך תיקון
+  const formRef = useRef(null);
+  useEffect(() => {
+    if (Object.keys(errors).length === 0) return;
+    formRef.current?.querySelector("[data-error]")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [errors]);
 
   const cartItems = Object.values(cart)
     .filter((i) => i.qty > 0)
@@ -160,25 +186,32 @@ export default function Home() {
       <BaseStyles />
 
       {/* ===== Header ===== */}
-      <header className="max-w-5xl mx-auto px-5 pt-10 pb-6">
+      <header className="max-w-5xl mx-auto px-4 sm:px-5 pt-6 sm:pt-10 pb-1 sm:pb-0">
         <p className="text-xs tracking-widest uppercase" style={{ color: "var(--paprika)" }}>קייטרינג בוטיק</p>
-        <h1 className="cc-display text-4xl md:text-5xl mt-1">התפריט שלנו</h1>
-        <p className="mt-2 max-w-xl" style={{ color: "var(--ink-soft)" }}>
+        <h1 className="cc-display text-3xl sm:text-4xl md:text-5xl mt-1">התפריט שלנו</h1>
+        <p className="mt-2 max-w-xl text-sm sm:text-base" style={{ color: "var(--ink-soft)" }}>
           כל מנה מוכנה טרייה לפי הזמנה. הרכיבי תפריט לאירוע שלך ושלחי לנו את הפרטים —
           נחזור אליך לאישור ותיאום.
         </p>
 
-        <div className="mt-6 relative max-w-md">
+      </header>
+
+      {/* ===== חיפוש וקטגוריות (צמוד למעלה בטלפון) ===== */}
+      <div ref={toolbarRef} className="cc-toolbar max-w-5xl mx-auto px-4 sm:px-5 py-3 sm:pt-6 sm:pb-6">
+        <div className="relative max-w-md">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2" size={18} color="var(--ink-soft)" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            type="search"
+            enterKeyHint="search"
+            aria-label="חיפוש מנה"
             placeholder="חיפוש מנה..."
             className="cc-input w-full rounded-full py-2.5 pr-10 pl-4 text-sm"
           />
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="cc-cats mt-3 sm:mt-5 flex sm:flex-wrap gap-2">
           <button
             onClick={() => setActiveCat("all")}
             className={`cc-pill rounded-full px-4 py-2 text-sm font-medium ${activeCat === "all" ? "active" : ""}`}
@@ -199,17 +232,17 @@ export default function Home() {
             );
           })}
         </div>
-      </header>
+      </div>
 
       {/* ===== גריד מוצרים ===== */}
-      <main className="max-w-5xl mx-auto px-5 pb-32">
+      <main ref={listRef} className="max-w-5xl mx-auto px-4 sm:px-5 pt-2 sm:pt-0 pb-32">
         {filtered.length === 0 ? (
           <div className="text-center py-20" style={{ color: "var(--ink-soft)" }}>
             <p className="cc-display text-2xl mb-2">לא נמצאו מנות</p>
             <p className="text-sm">נסי חיפוש אחר או קטגוריה אחרת.</p>
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
             {filtered.map((p) => {
               const catIdx = categories.findIndex((c) => p.categoryIds.includes(c.id));
               const Icon = iconForIndex(catIdx < 0 ? 0 : catIdx);
@@ -218,8 +251,8 @@ export default function Home() {
               const qty = qtyFor(p.id, hasColors ? selectedColor : null);
 
               return (
-                <div key={p.id} className="cc-card rounded-2xl p-4 flex flex-col">
-                  <div className="flex items-start justify-between">
+                <div key={p.id} className="cc-card rounded-2xl p-3 sm:p-4">
+                  <div className="cc-card-top">
                     {p.image ? (
                       <button
                         type="button"
@@ -231,20 +264,20 @@ export default function Home() {
                         <span className="cc-thumb-zoom"><ZoomIn size={14} /></span>
                       </button>
                     ) : (
-                      <div className="cc-icon-badge w-12 h-12 rounded-xl flex items-center justify-center">
+                      <div className="cc-icon-badge rounded-xl flex items-center justify-center">
                         <Icon size={22} />
                       </div>
                     )}
-                    <div className="cc-ticket rounded-md pl-3 pr-4 py-1 text-sm">{money(p.price)}</div>
+                    <div className="cc-ticket whitespace-nowrap rounded-md pl-3 pr-4 py-1 text-sm">{money(p.price)}</div>
                   </div>
 
-                  <h3 className="cc-display text-lg mt-3">{p.name}</h3>
-                  <p className="text-sm mt-1 line-clamp-2 flex-1" style={{ color: "var(--ink-soft)" }}>
+                  <h3 className="cc-card-name cc-display text-lg leading-snug">{p.name}</h3>
+                  <p className="cc-card-desc text-sm mt-1 line-clamp-2" style={{ color: "var(--ink-soft)" }}>
                     {p.description}
                   </p>
 
                   {hasColors && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="cc-card-colors flex flex-wrap gap-1.5">
                       {p.colors.map((c) => (
                         <button
                           key={c}
@@ -258,32 +291,34 @@ export default function Home() {
                   )}
 
                   {!p.inStock ? (
-                    <div className="mt-3 text-center text-sm py-2 rounded-lg" style={{ background: "var(--border)", color: "var(--ink-soft)" }}>
+                    <div className="cc-card-action text-center text-sm py-2 rounded-lg" style={{ background: "var(--border)", color: "var(--ink-soft)" }}>
                       אזל זמנית
                     </div>
                   ) : qty === 0 ? (
                     <button
                       onClick={() => addToCart(p.id, hasColors ? selectedColor : null)}
-                      className="mt-3 rounded-lg py-2 text-sm font-medium flex items-center justify-center gap-1.5"
+                      className="cc-card-action rounded-lg py-2 text-sm font-medium flex items-center justify-center gap-1.5"
                       style={{ background: "var(--olive)", color: "#15140F" }}
                     >
                       <Plus size={16} /> הוסיפי לתפריט
                     </button>
                   ) : (
-                    <div className="mt-3 flex items-center justify-between rounded-lg overflow-hidden" style={{ border: "1px solid var(--border)" }}>
-                      <button onClick={() => changeQty(p.id, hasColors ? selectedColor : null, -1)} className="px-3 py-2" aria-label="הפחתה">
+                    <div className="cc-card-action flex items-center justify-between rounded-lg overflow-hidden" style={{ border: "1px solid var(--border)" }}>
+                      <button onClick={() => changeQty(p.id, hasColors ? selectedColor : null, -1)} className="cc-step px-3 py-2" aria-label="הפחתה">
                         <Minus size={15} />
                       </button>
                       <input
                         type="number"
+                        inputMode="numeric"
+                        onFocus={(e) => e.target.select()}
                         min={0}
                         value={qty}
                         onChange={(e) => setQtyDirect(p.id, hasColors ? selectedColor : null, e.target.value)}
-                        className="w-16 text-center text-sm font-semibold bg-transparent"
+                        className="cc-qty w-16 text-center text-sm font-semibold bg-transparent"
                         style={{ color: "var(--ink)" }}
                         aria-label="כמות"
                       />
-                      <button onClick={() => changeQty(p.id, hasColors ? selectedColor : null, 1)} className="px-3 py-2" aria-label="הוספה">
+                      <button onClick={() => changeQty(p.id, hasColors ? selectedColor : null, 1)} className="cc-step px-3 py-2" aria-label="הוספה">
                         <Plus size={15} />
                       </button>
                     </div>
@@ -296,10 +331,11 @@ export default function Home() {
       </main>
 
       {itemCount > 0 && panel === "closed" && (
-        <button className="cc-fab px-5 py-3.5 flex items-center gap-2 text-sm font-semibold" onClick={() => setPanel("cart")}>
+        <button className="cc-fab px-5 py-3.5 flex items-center justify-center gap-2 text-base sm:text-sm font-semibold" onClick={() => setPanel("cart")}>
           <ShoppingBag size={18} />
           לתפריט שלי
-          <span className="cc-badge-count rounded-full w-5 h-5 flex items-center justify-center">{itemCount}</span>
+          <span className="cc-badge-count rounded-full min-w-5 h-5 px-1 flex items-center justify-center">{itemCount}</span>
+          <span className="sm:hidden">· {money(total)}</span>
         </button>
       )}
 
@@ -309,30 +345,31 @@ export default function Home() {
           <div className="cc-drawer">
             <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid var(--border)" }}>
               <h2 className="cc-display text-xl">התפריט שהרכבת</h2>
-              <button onClick={() => setPanel("closed")} aria-label="סגירה"><X size={20} /></button>
+              <button onClick={() => setPanel("closed")} className="cc-close" aria-label="סגירה"><X size={20} /></button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
               {cartItems.length === 0 ? (
                 <p className="text-sm text-center py-10" style={{ color: "var(--ink-soft)" }}>עדיין לא נבחרו מנות.</p>
               ) : (
                 cartItems.map((i) => (
-                  <div key={cartKey(i.id, i.color)} className="flex items-center justify-between gap-3">
-                    <div className="flex-1">
+                  <div key={cartKey(i.id, i.color)} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
+                    <div className="basis-full sm:basis-0 sm:flex-1">
                       <p className="text-sm font-medium">{i.name}{i.color ? ` · ${i.color}` : ""}</p>
                       <p className="text-xs" style={{ color: "var(--ink-soft)" }}>{money(i.price)} ליחידה</p>
                     </div>
                     <div className="flex items-center gap-2 rounded-lg" style={{ border: "1px solid var(--border)" }}>
-                      <button onClick={() => changeQty(i.id, i.color, -1)} className="px-2 py-1"><Minus size={13} /></button>
+                      <button onClick={() => changeQty(i.id, i.color, -1)} className="cc-step px-2 py-1" aria-label="הפחתה"><Minus size={13} /></button>
                       <input
-                        type="number" min={0} value={i.qty}
+                        type="number" inputMode="numeric" min={0} value={i.qty}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => setQtyDirect(i.id, i.color, e.target.value)}
-                        className="w-12 text-center text-sm font-semibold bg-transparent"
+                        className="cc-qty w-12 text-center text-sm font-semibold bg-transparent"
                         style={{ color: "var(--ink)" }} aria-label="כמות"
                       />
-                      <button onClick={() => changeQty(i.id, i.color, 1)} className="px-2 py-1"><Plus size={13} /></button>
+                      <button onClick={() => changeQty(i.id, i.color, 1)} className="cc-step px-2 py-1" aria-label="הוספה"><Plus size={13} /></button>
                     </div>
-                    <span className="text-sm font-semibold w-14 text-left">{money(i.price * i.qty)}</span>
+                    <span className="text-sm font-semibold min-w-14 text-left">{money(i.price * i.qty)}</span>
                   </div>
                 ))
               )}
@@ -361,16 +398,16 @@ export default function Home() {
           <div className="cc-drawer">
             <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid var(--border)" }}>
               <h2 className="cc-display text-xl">פרטי ההזמנה</h2>
-              <button onClick={() => setPanel("cart")} aria-label="חזרה"><X size={20} /></button>
+              <button onClick={() => setPanel("cart")} className="cc-close" aria-label="חזרה"><X size={20} /></button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            <div ref={formRef} className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
               <Field label="שם מלא" icon={User} error={errors.name}>
-                <input className="cc-input w-full rounded-lg px-3 py-2 text-sm" value={form.name}
+                <input className="cc-input w-full rounded-lg px-3 py-2 text-sm" autoComplete="name" value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="לדוגמה: דנה כהן" />
               </Field>
               <Field label="טלפון" icon={Phone} error={errors.phone}>
-                <input className="cc-input w-full rounded-lg px-3 py-2 text-sm" value={form.phone}
+                <input className="cc-input w-full rounded-lg px-3 py-2 text-sm text-right" type="tel" autoComplete="tel" value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="050-0000000" />
               </Field>
               <Field label="תאריך האירוע" icon={Calendar}
@@ -380,7 +417,7 @@ export default function Home() {
                 <span className="text-xs mt-1 block" style={{ color: "var(--ink-soft)" }}>בודקים אוטומטית מול לוח האירועים שלנו</span>
               </Field>
               <Field label="כתובת האירוע" icon={MapPin} error={errors.address}>
-                <input className="cc-input w-full rounded-lg px-3 py-2 text-sm" value={form.address}
+                <input className="cc-input w-full rounded-lg px-3 py-2 text-sm" autoComplete="street-address" value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="עיר, רחוב ומספר" />
               </Field>
               <Field label="הערות (לא חובה)" icon={MessageSquare}>
@@ -446,7 +483,7 @@ export default function Home() {
 
 function Field({ label, icon: Icon, error, children }) {
   return (
-    <label className="block">
+    <label className="block scroll-mt-4" data-error={error ? "" : undefined}>
       <span className="text-xs font-medium flex items-center gap-1.5 mb-1.5" style={{ color: "var(--ink-soft)" }}>
         <Icon size={13} /> {label}
       </span>
@@ -458,7 +495,7 @@ function Field({ label, icon: Icon, error, children }) {
 
 function BaseStyles() {
   return (
-    <style>{`
+    <style dangerouslySetInnerHTML={{ __html: `
       @import url('https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Rubik:wght@400;500;600;700&display=swap');
 
       html, body, #__next { height: 100%; background: #121110; }
@@ -483,6 +520,7 @@ function BaseStyles() {
         min-height: 100vh;
         position: relative;
         overflow-x: hidden;
+        overflow-x: clip; /* hidden לבדו מבטל את ההצמדה של סרגל החיפוש */
       }
       .cc-loading {
         display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -497,19 +535,19 @@ function BaseStyles() {
       .cc-pill { border: 1px solid var(--border); background: var(--card); transition: all .18s ease; }
       .cc-pill.active { background: var(--olive); color: #15140F; border-color: var(--olive); }
       .cc-card { background: var(--card); border: 1px solid var(--border); transition: transform .18s ease, box-shadow .18s ease; }
-      .cc-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px -12px rgba(0,0,0,.45); }
+      @media (hover: hover) { .cc-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px -12px rgba(0,0,0,.45); } }
       .cc-thumb { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); display: block; transition: transform .18s ease, filter .18s ease; }
       .cc-thumb-btn {
         position: relative; padding: 0; border: none; background: none; cursor: zoom-in;
         border-radius: 12px; line-height: 0;
       }
-      .cc-thumb-btn:hover .cc-thumb { transform: scale(1.12); filter: brightness(1.08); box-shadow: 0 6px 16px -4px rgba(0,0,0,.5); }
+      @media (hover: hover) { .cc-thumb-btn:hover .cc-thumb { transform: scale(1.12); filter: brightness(1.08); box-shadow: 0 6px 16px -4px rgba(0,0,0,.5); } }
       .cc-thumb-zoom {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
         color: #fff; background: rgba(0,0,0,0); opacity: 0; transition: opacity .18s ease, background .18s ease;
         border-radius: 12px;
       }
-      .cc-thumb-btn:hover .cc-thumb-zoom { opacity: 1; background: rgba(0,0,0,.25); }
+      @media (hover: hover) { .cc-thumb-btn:hover .cc-thumb-zoom { opacity: 1; background: rgba(0,0,0,.25); } }
       .cc-lightbox {
         position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.85);
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
@@ -526,14 +564,14 @@ function BaseStyles() {
         border: 1px solid var(--border); border-radius: 999px; width: 40px; height: 40px;
         display: flex; align-items: center; justify-content: center; cursor: pointer;
       }
-      .cc-icon-badge { background: color-mix(in srgb, var(--olive) 22%, black); color: #F0DFA0; }
+      .cc-icon-badge { width: 48px; height: 48px; background: color-mix(in srgb, var(--olive) 22%, black); color: #F0DFA0; }
       .cc-ticket { position: relative; background: var(--saffron); color: #2b2420; font-weight: 700; }
       .cc-ticket::before { content: ""; position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 999px; background: var(--card); }
       .cc-btn-primary { background: var(--paprika); color: #fff; transition: filter .15s ease, transform .15s ease; }
       .cc-btn-primary:hover { filter: brightness(1.08); }
       .cc-btn-primary:active { transform: scale(.98); }
       .cc-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
-      .cc-input { border: 1px solid var(--border); background: var(--card); color: var(--ink); }
+      .cc-input { border: 1px solid var(--border); background: var(--card); color: var(--ink); color-scheme: dark; }
       .cc-input::placeholder { color: var(--ink-soft); }
       .cc-input:focus { outline: 2px solid var(--olive); outline-offset: 1px; }
       .cc-color-chip { border: 1px solid var(--border); background: var(--cream); color: var(--ink-soft); font-size: 11px; padding: 3px 10px; border-radius: 999px; }
@@ -547,6 +585,46 @@ function BaseStyles() {
       .cc-fab { position: fixed; bottom: 20px; left: 20px; z-index: 30; background: var(--olive); color: #15140F; border-radius: 999px; box-shadow: 0 10px 24px -8px rgba(0,0,0,.55); }
       .cc-badge-count { background: var(--paprika); color: #fff; font-size: 11px; font-weight: 700; }
       .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    `}</style>
+
+      .cc-card { display: flex; flex-direction: column; }
+      .cc-card-top { display: flex; align-items: flex-start; justify-content: space-between; }
+      .cc-card-name { margin-top: 12px; }
+      .cc-card-desc { flex: 1; }
+      .cc-card-colors, .cc-card-action { margin-top: 12px; }
+
+      /* מסכי מגע: כפתורים גדולים מספיק לאצבע, ושדות ב-16px כדי שהאייפון לא יעשה זום בהקלדה */
+      @media (max-width: 639px), (pointer: coarse) {
+        .cc-input, .cc-qty { font-size: 16px; }
+        .cc-input, .cc-pill, .cc-color-chip, .cc-card-action, .cc-qty { min-height: 44px; }
+        .cc-step, .cc-close { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+        .cc-close { margin-left: -12px; }
+        .cc-color-chip { font-size: 13px; min-width: 44px; padding: 3px 14px; }
+        .cc-lightbox-close { width: 44px; height: 44px; }
+        .catering-root button { touch-action: manipulation; }
+        input[type="date"].cc-input { -webkit-appearance: none; appearance: none; min-width: 0; }
+      }
+
+      /* טלפון: סרגל צמוד, כרטיסים קומפקטיים, כפתור הזמנה לרוחב המסך */
+      @media (max-width: 639px) {
+        .cc-toolbar { position: sticky; top: 0; z-index: 20; background: #110D08; border-bottom: 1px solid var(--border); }
+        .cc-cats { overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+        .cc-cats::-webkit-scrollbar { display: none; }
+        .cc-pill { flex-shrink: 0; white-space: nowrap; }
+        .cc-card {
+          display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px;
+          grid-template-rows: auto 1fr auto auto;
+          grid-template-areas: "img name" "img desc" "colors colors" "price action";
+        }
+        .cc-card-top { display: contents; }
+        .cc-thumb-btn, .cc-card-top .cc-icon-badge { grid-area: img; width: 88px; height: 88px; }
+        .cc-thumb { width: 88px; height: 88px; }
+        .cc-ticket { grid-area: price; align-self: center; justify-self: start; margin-top: 12px; }
+        .cc-card-name { grid-area: name; margin-top: 0; }
+        .cc-card-desc { grid-area: desc; align-self: start; }
+        .cc-card-colors { grid-area: colors; }
+        .cc-card-action { grid-area: action; display: flex; align-items: center; justify-content: center; }
+        .cc-fab { left: 16px; right: 16px; bottom: 16px; min-height: 52px; }
+      }
+    ` }} />
   );
 }
